@@ -1,0 +1,378 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Boardworks‑Style Half‑Cell Builder (Basic)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root{
+    --violet:#6a2fd1; --ink:#333; --panel:#ffffff;
+    --bw-orange:#ff7f00; --bw-purple:#5a2ea6;
+  }
+  body{
+    font-family: Arial, Helvetica, sans-serif;
+    background: linear-gradient(180deg, #f4f6ff 0%, #eef2ff 100%);
+    margin:0; padding:24px; color:var(--ink);
+  }
+  h1{ margin:0 0 4px; color:var(--bw-orange); font-size:28px;}
+  .sub{ margin:0 0 16px; color:#555; }
+
+  .wrap{ display:flex; gap:24px; flex-wrap:wrap; }
+  .panel{
+    background:var(--panel);
+    border:2px solid #4b4b4b; border-radius:10px; padding:14px;
+    box-shadow:0 2px 8px rgba(0,0,0,.08);
+  }
+  #palette{ flex: 1 1 360px; min-width:340px; }
+  #workspace{ flex: 2 1 640px; min-width:560px; position:relative; }
+
+  .palette-title, .work-title{
+    margin:0 0 10px; font-weight:700; letter-spacing:.2px;
+  }
+
+  /* Draggable cards (each wraps an SVG beaker) */
+  .card{
+    width:220px; background:#f7f8ff; border:2px solid #777;
+    border-radius:10px; padding:8px; margin:10px 10px 0 0; cursor:grab;
+    display:inline-block; user-select:none;
+  }
+  .card:active{ cursor:grabbing; }
+
+  .workrow{ display:flex; gap:18px; }
+  .slot{
+    flex:1; height:300px; border:3px dashed #8a8a8a; border-radius:12px;
+    background:#fcfcff; position:relative; overflow:hidden;
+  }
+  .placeholder{
+    position:absolute; inset:0; display:flex; align-items:center;
+    justify-content:center; color:#666; font-size:18px;
+  }
+  .badge{
+    position:absolute; top:6px; left:6px; background:#fff;
+    border:2px solid #555; border-radius:20px; padding:2px 10px; font-weight:700;
+  }
+
+  /* Overlay for wire + bridge */
+  #overlay{ position:absolute; left:0; right:0; height:140px; top:78px; pointer-events:none; }
+
+  /* Electron animation */
+  .electron{ fill:#00a2ff; opacity:.95 }
+  @keyframes eflowLR { 0%{transform:translateX(0)} 100%{transform:translateX(520px)} }
+  @keyframes eflowRL { 0%{transform:translateX(520px)} 100%{transform:translateX(0)} }
+
+  /* Salt‑bridge ion animations */
+  .kplus{ fill:#f2c200; }
+  .anions{ fill:#8fb6ff; }
+  @keyframes ionsLR { 0%{transform:translateX(0)} 100%{transform:translateX(220px)} }
+  @keyframes ionsRL { 0%{transform:translateX(220px)} 100%{transform:translateX(0)} }
+
+  /* Footer info */
+  #info{ margin-top:10px; font-size:18px; }
+  #info strong{ color:#222; }
+  .controls{ margin-top:10px; display:flex; gap:12px; }
+  button{
+    background:linear-gradient(#ffffff,#ebebff);
+    border:2px solid #5b5b5b; border-radius:8px; padding:8px 12px;
+    font-weight:700; cursor:pointer;
+  }
+  button:hover{ filter:brightness(1.05); }
+
+  /* Touch fallback hint */
+  .hint{ font-size:14px; color:#666; margin:8px 0 0; }
+</style>
+</head>
+<body>
+  <h1>Cells and electrode potentials</h1>
+  <p class="sub">Drag two half‑cells into the slots. The app determines anode/cathode, shows electron flow, and calculates E°<sub>cell</sub>. (Tap a card to auto‑place on touch devices.)</p>
+
+  <div class="wrap">
+    <!-- PALETTE -->
+    <section id="palette" class="panel">
+      <h3 class="palette-title">Half‑cell options (Basic IAL set)</h3>
+
+      <!-- Each .card is the draggable element; SVG is only the art inside -->
+      <!-- Zn2+/Zn  (E° = –0.76 V) -->
+      <div class="card" draggable="true"
+           data-name="Zn²⁺/Zn" data-e="-0.76"
+           data-oxid="Zn(s) → Zn²⁺ + 2e⁻"
+           data-reduc="Zn²⁺ + 2e⁻ → Zn(s)">
+        <svg width="204" height="180" viewBox="0 0 204 180" aria-label="Zinc half‑cell">
+          <!-- Beaker -->
+          <defs>
+            <linearGradient id="gGlass" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#ffffff" stop-opacity=".7"/>
+              <stop offset="1" stop-color="#dfe9ff" stop-opacity=".9"/>
+            </linearGradient>
+            <linearGradient id="gZn" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#b7c7ff"/><stop offset="1" stop-color="#a6c2ff"/>
+            </linearGradient>
+          </defs>
+          <rect x="12" y="22" width="180" height="140" fill="url(#gZn)" stroke="#3366cc" stroke-width="3" rx="10"/>
+          <rect x="46" y="8" width="24" height="120" fill="#9aa0a6" stroke="#666" stroke-width="2"/>
+          <!-- ions -->
+          <circle cx="110" cy="120" r="7" fill="#5ea0ff"/>
+          <circle cx="140" cy="98" r="7" fill="#5ea0ff"/>
+          <circle cx="128" cy="140" r="7" fill="#5ea0ff"/>
+          <text x="16" y="170" font-size="14">Zn²⁺ + 2e⁻ → Zn   (E° = –0.76 V)</text>
+        </svg>
+      </div>
+
+      <!-- Cu2+/Cu  (+0.34 V) -->
+      <div class="card" draggable="true"
+           data-name="Cu²⁺/Cu" data-e="0.34"
+           data-oxid="Cu(s) → Cu²⁺ + 2e⁻"
+           data-reduc="Cu²⁺ + 2e⁻ → Cu(s)">
+        <svg width="204" height="180" viewBox="0 0 204 180" aria-label="Copper half‑cell">
+          <defs>
+            <linearGradient id="gCu" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#ffd7c7"/><stop offset="1" stop-color="#ffc2aa"/>
+            </linearGradient>
+          </defs>
+          <rect x="12" y="22" width="180" height="140" fill="url(#gCu)" stroke="#cc6633" stroke-width="3" rx="10"/>
+          <rect x="134" y="8" width="24" height="120" fill="#a75a2a" stroke="#7a3d1c" stroke-width="2"/>
+          <!-- ions -->
+          <circle cx="62" cy="120" r="7" fill="#4a86ff"/>
+          <circle cx="88" cy="140" r="7" fill="#4a86ff"/>
+          <circle cx="76" cy="96" r="7" fill="#4a86ff"/>
+          <text x="16" y="170" font-size="14">Cu²⁺ + 2e⁻ → Cu   (E° = +0.34 V)</text>
+        </svg>
+      </div>
+
+      <!-- Ag+/Ag  (+0.80 V) -->
+      <div class="card" draggable="true"
+           data-name="Ag⁺/Ag" data-e="0.80"
+           data-oxid="Ag(s) → Ag⁺ + e⁻"
+           data-reduc="Ag⁺ + e⁻ → Ag(s)">
+        <svg width="204" height="180" viewBox="0 0 204 180" aria-label="Silver half‑cell">
+          <defs>
+            <linearGradient id="gAg" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#efeff5"/><stop offset="1" stop-color="#e6f1ff"/>
+            </linearGradient>
+          </defs>
+          <rect x="12" y="22" width="180" height="140" fill="url(#gAg)" stroke="#888" stroke-width="3" rx="10"/>
+          <rect x="134" y="8" width="24" height="120" fill="#c0c0c0" stroke="#8c8c8c" stroke-width="2"/>
+          <circle cx="60" cy="104" r="7" fill="#b0b0b0"/>
+          <circle cx="84" cy="134" r="7" fill="#b0b0b0"/>
+          <circle cx="96" cy="114" r="7" fill="#b0b0b0"/>
+          <text x="16" y="170" font-size="14">Ag⁺ + e⁻ → Ag   (E° = +0.80 V)</text>
+        </svg>
+      </div>
+
+      <!-- Fe3+/Fe2+  (+0.77 V) -->
+      <div class="card" draggable="true"
+           data-name="Fe³⁺/Fe²⁺" data-e="0.77"
+           data-oxid="Fe²⁺ → Fe³⁺ + e⁻"
+           data-reduc="Fe³⁺ + e⁻ → Fe²⁺">
+        <svg width="204" height="180" viewBox="0 0 204 180" aria-label="Iron (III/II) half‑cell">
+          <defs>
+            <linearGradient id="gFe3" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#e6ffe6"/><stop offset="1" stop-color="#d1ffd1"/>
+            </linearGradient>
+          </defs>
+          <rect x="12" y="22" width="180" height="140" fill="url(#gFe3)" stroke="#4aa64a" stroke-width="3" rx="10"/>
+          <rect x="46" y="8" width="24" height="120" fill="#8b8b8b" stroke="#6c6c6c" stroke-width="2"/>
+          <circle cx="126" cy="112" r="7" fill="#7fd17f"/>
+          <circle cx="96" cy="140" r="7" fill="#7fd17f"/>
+          <circle cx="142" cy="138" r="7" fill="#7fd17f"/>
+          <text x="16" y="170" font-size="14">Fe³⁺ + e⁻ → Fe²⁺   (E° = +0.77 V)</text>
+        </svg>
+      </div>
+
+      <!-- Fe2+/Fe  (–0.44 V) -->
+      <div class="card" draggable="true"
+           data-name="Fe²⁺/Fe" data-e="-0.44"
+           data-oxid="Fe(s) → Fe²⁺ + 2e⁻"
+           data-reduc="Fe²⁺ + 2e⁻ → Fe(s)">
+        <svg width="204" height="180" viewBox="0 0 204 180" aria-label="Iron (II)/iron half‑cell">
+          <defs>
+            <linearGradient id="gFe2" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#f2fff2"/><stop offset="1" stop-color="#e8fff0"/>
+            </linearGradient>
+          </defs>
+          <rect x="12" y="22" width="180" height="140" fill="url(#gFe2)" stroke="#6aa76a" stroke-width="3" rx="10"/>
+          <rect x="134" y="8" width="24" height="120" fill="#6b6b6b" stroke="#545454" stroke-width="2"/>
+          <circle cx="70" cy="136" r="7" fill="#a6e3a6"/>
+          <circle cx="92" cy="118" r="7" fill="#a6e3a6"/>
+          <circle cx="108" cy="150" r="7" fill="#a6e3a6"/>
+          <text x="16" y="170" font-size="14">Fe²⁺ + 2e⁻ → Fe   (E° = –0.44 V)</text>
+        </svg>
+      </div>
+
+      <p class="hint">Tip: On touch devices, tap a card to place it in the next free slot.</p>
+    </section>
+
+    <!-- WORKSPACE -->
+    <section id="workspace" class="panel">
+      <h3 class="work-title">Combine two half‑cells</h3>
+
+      <div class="workrow">
+        <div id="left"  class="slot" aria-label="Left half‑cell">
+          <div class="placeholder">Drop half‑cell here</div>
+          <div class="badge" id="leftBadge">Left</div>
+        </div>
+        <div id="right" class="slot" aria-label="Right half‑cell">
+          <div class="placeholder">Drop half‑cell here</div>
+          <div class="badge" id="rightBadge">Right</div>
+        </div>
+      </div>
+
+      <!-- Overlay for wire, electrons and salt bridge -->
+      <svg id="overlay" viewBox="0 0 600 140" preserveAspectRatio="none">
+        <!-- Wire (top line) -->
+        <line x1="40" y1="24" x2="560" y2="24" stroke="#444" stroke-width="4" stroke-dasharray="10 7"/>
+        <!-- Electrons (we animate by CSS translating group) -->
+        <g id="eGroup" style="display:none">
+          <circle class="electron" cx="60" cy="24" r="6"/>
+          <circle class="electron" cx="90" cy="24" r="6"/>
+          <circle class="electron" cx="120" cy="24" r="6"/>
+        </g>
+
+        <!-- Salt bridge -->
+        <path id="bridge" d="M120,70 C300,-10 300,-10 480,70" fill="none" stroke="#999" stroke-width="12"
+              stroke-linecap="round" opacity="0.9"/>
+        <text x="270" y="16" font-size="14" fill="#555">Salt bridge</text>
+
+        <!-- Ions moving through salt bridge -->
+        <g id="bridgeIons" style="display:none">
+          <circle class="kplus" cx="140" cy="68" r="5"/>
+          <circle class="kplus" cx="170" cy="64" r="5"/>
+          <circle class="anions" cx="460" cy="68" r="5"/>
+          <circle class="anions" cx="430" cy="64" r="5"/>
+        </g>
+      </svg>
+
+      <div id="info">
+        <strong>Cell notation:</strong> <span id="notation">—</span><br/>
+        <span id="roles">Anode: — | Cathode: —</span><br/>
+        <span id="ecell">E°<sub>cell</sub>: — V</span>
+      </div>
+
+      <div class="controls">
+        <button id="swapBtn">Swap sides</button>
+        <button id="resetBtn">Reset</button>
+      </div>
+    </section>
+  </div>
+
+<script>
+  // --- State ---
+  let dragged = null;
+  const leftSlot  = document.getElementById('left');
+  const rightSlot = document.getElementById('right');
+  let leftData = null, rightData = null;
+
+  // Make cards draggable + touch fallback
+  document.querySelectorAll('.card').forEach(card=>{
+    card.addEventListener('dragstart', e => { dragged = card; });
+    // Touch/click fallback: place to next free slot
+    card.addEventListener('click', () => {
+      if(!leftData){ placeCard(leftSlot, card); }
+      else if(!rightData){ placeCard(rightSlot, card); }
+      evaluate();
+    });
+  });
+
+  // Dropzones
+  [leftSlot, rightSlot].forEach(zone=>{
+    zone.addEventListener('dragover', e => e.preventDefault());
+    zone.addEventListener('drop', e=>{
+      e.preventDefault();
+      if(dragged) { placeCard(zone, dragged); evaluate(); }
+    });
+  });
+
+  function placeCard(zone, card){
+    zone.querySelector('.placeholder')?.remove();
+    zone.querySelector('svg')?.parentElement?.remove(); // remove existing card in slot
+    // clone visual only
+    const clone = card.cloneNode(true);
+    clone.removeAttribute('draggable');
+    clone.style.cursor='default';
+    zone.appendChild(clone);
+
+    const data = {
+      name: card.dataset.name,
+      e: parseFloat(card.dataset.e),
+      oxid: card.dataset.oxid,
+      reduc: card.dataset.reduc
+    };
+    if(zone.id==='left')  leftData  = data;
+    if(zone.id==='right') rightData = data;
+  }
+
+  // UI components for overlay
+  const eGroup = document.getElementById('eGroup');
+  const bridgeIons = document.getElementById('bridgeIons');
+  const notation = document.getElementById('notation');
+  const roles    = document.getElementById('roles');
+  const ecellOut = document.getElementById('ecell');
+  const leftBadge  = document.getElementById('leftBadge');
+  const rightBadge = document.getElementById('rightBadge');
+
+  function evaluate(){
+    if(!leftData || !rightData){ return; }
+
+    // Determine anode/cathode by standard potentials
+    let anode, cathode, leftIsAnode;
+    if(leftData.e < rightData.e){
+      anode = leftData; cathode = rightData; leftIsAnode = true;
+      // Electrons: left -> right
+      eGroup.style.display='block';
+      eGroup.style.animation='eflowLR 1.8s linear infinite';
+      bridgeIons.style.display='block';
+      bridgeIons.style.animation = 'ionsLR 2.6s linear infinite';
+      leftBadge.textContent = 'Anode (–)';
+      rightBadge.textContent = 'Cathode (+)';
+    } else {
+      anode = rightData; cathode = leftData; leftIsAnode = false;
+      // Electrons: right -> left
+      eGroup.style.display='block';
+      eGroup.style.animation='eflowRL 1.8s linear infinite';
+      bridgeIons.style.display='block';
+      bridgeIons.style.animation = 'ionsRL 2.6s linear infinite';
+      leftBadge.textContent = 'Cathode (+)';
+      rightBadge.textContent = 'Anode (–)';
+    }
+
+    // E°cell = E°(cathode) – E°(anode)
+    const Ecell = (cathode.e - anode.e).toFixed(2);
+
+    // Cell notation: anode || cathode
+    notation.textContent = `${anode.name} || ${cathode.name}`;
+    roles.textContent = `Anode: ${anode.name} (oxidation: ${anode.oxid}) | `
+                      + `Cathode: ${cathode.name} (reduction: ${cathode.reduc})`;
+    ecellOut.innerHTML = `E°<sub>cell</sub>: ${Ecell} V`;
+  }
+
+  // Controls
+  document.getElementById('resetBtn').addEventListener('click', ()=>{
+    // Clear slots
+    [leftSlot, rightSlot].forEach(slot=>{
+      slot.innerHTML = '<div class="placeholder">Drop half‑cell here</div>';
+    });
+    leftData = rightData = null;
+    // Reset overlay and labels
+    eGroup.style.display='none';
+    bridgeIons.style.display='none';
+    leftBadge.textContent='Left';
+    rightBadge.textContent='Right';
+    notation.textContent='—';
+    roles.textContent='Anode: — | Cathode: —';
+    ecellOut.innerHTML='E°<sub>cell</sub>: — V';
+  });
+
+  document.getElementById('swapBtn').addEventListener('click', ()=>{
+    if(!leftData || !rightData) return;
+    // Swap visuals by re‑placing
+    const cards = document.querySelectorAll('.card');
+    // Find matching palette cards to re-clone
+    const leftCard  = Array.from(cards).find(c=>c.dataset.name===leftData.name);
+    const rightCard = Array.from(cards).find(c=>c.dataset.name===rightData.name);
+    placeCard(leftSlot,  rightCard);
+    placeCard(rightSlot, leftCard);
+    evaluate();
+  });
+</script>
+</body>
+</html>
